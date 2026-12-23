@@ -125,7 +125,9 @@
 /* ================= common: UI, movement, channel, verdict ================= */
 const $ = id => document.getElementById(id);
 const STUN = [{ urls: "stun:stun.l.google.com:19302" },
-              { urls: "stun:stun1.l.google.com:19302" }];
+              { urls: "stun:stun1.l.google.com:19302" },
+              { urls: "stun:stun2.l.google.com:19302" },
+              { urls: "stun:stun.cloudflare.com:3478" }];
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 
 function log(msg) {
@@ -476,6 +478,19 @@ async function openPeerWithRetry(id, label) {
 }
 function wrapPeerConn(conn, roleLabel) {
   peerConn = conn;
+  const pc0 = conn.peerConnection;
+  if (pc0) {
+    pc0.addEventListener("iceconnectionstatechange", () =>
+      log("ICE state: " + pc0.iceConnectionState));
+    pc0.addEventListener("connectionstatechange", () =>
+      log("Peer connection state: " + pc0.connectionState));
+    pc0.addEventListener("icecandidate", e => {
+      if (e.candidate) log("Local candidate: " + e.candidate.type +
+        (e.candidate.protocol ? " " + e.candidate.protocol : ""));
+    });
+    pc0.addEventListener("icecandidateerror", e =>
+      log("ICE candidate error " + (e.errorCode || "") + " " + (e.url || "")));
+  }
   const ch = {
     pc: conn.peerConnection,
     send(obj) {
@@ -544,7 +559,7 @@ async function joinRoom() {
     await withTimeout(new Promise((resolve, reject) => {
       conn.on("open", resolve);
       peer.on("error", err => reject(err));
-    }), 20000, "Joining room " + code).catch(e => {
+    }), 45000, "Joining room " + code).catch(e => {
       if (e.type === "peer-unavailable")
         throw new Error("room " + code + " not found — check the code, and that " +
                         "player 1 still has the room open");
