@@ -53,8 +53,8 @@
 <body>
 <main>
   <h1>2-Player Peer-to-Peer Proof of Concept</h1>
-  <div class="sub">Direct WebRTC data channel, STUN only, no TURN relay — if it connects,
-    the path is genuinely peer-to-peer. Room codes are brokered by the PeerJS public signaling server; dot positions never touch it.</div>
+  <div class="sub">Direct WebRTC data channel with a TURN relay fallback — ICE tries
+    peer-to-peer first and only relays if hole punching fails; the verdict below says which path won. Room codes are brokered by the PeerJS public signaling server; dot positions never touch it.</div>
 
   <section class="card">
     <div class="tabs" role="tablist">
@@ -128,6 +128,10 @@ const STUN = [{ urls: "stun:stun.l.google.com:19302" },
               { urls: "stun:stun1.l.google.com:19302" },
               { urls: "stun:stun2.l.google.com:19302" },
               { urls: "stun:stun.cloudflare.com:3478" }];
+const ICE_SERVERS = STUN.concat([{
+  urls: ["turn:us-0.turn.peerjs.com:3478", "turn:eu-0.turn.peerjs.com:3478"],
+  username: "peerjs", credential: "peerjsp"
+}]); // TURN relay fallback: ICE prefers direct pairs, relay only if hole punching fails
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 
 function log(msg) {
@@ -320,7 +324,7 @@ async function copyText(text, what) {
 /* ================= manual codes (identical in both variants) ================= */
 let manualPc = null, manualRole = null;
 function newPc() {
-  return new RTCPeerConnection({ iceServers: STUN }); // STUN only, no TURN
+  return new RTCPeerConnection({ iceServers: ICE_SERVERS }); // direct preferred, TURN relay fallback
 }
 function waitIceComplete(pc, ms) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
@@ -451,7 +455,7 @@ function openPeer(id) {
   return new Promise((resolve, reject) => {
     const p = new Peer(id, {
       host: "0.peerjs.com", port: 443, path: "/", secure: true,
-      config: { iceServers: STUN } // override defaults: STUN only, no TURN
+      config: { iceServers: ICE_SERVERS } // direct preferred, TURN relay fallback
     });
     const timer = setTimeout(() => {
       try { p.destroy(); } catch (e) {}
