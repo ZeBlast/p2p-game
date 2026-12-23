@@ -555,6 +555,9 @@ async function joinRoom() {
     setStatus("Joining room " + code + "…", "wait");
     const conn = peer.connect(PEER_ID_PREFIX + code.replace("-", "").toLowerCase(),
                               { reliable: true });
+    // Wrap immediately, not after 'open', so ICE/candidate logging captures
+    // a failed join on the guest side too (that is when the log matters).
+    wrapPeerConn(conn, "room guest");
     $("btnCancel").classList.remove("hidden");
     await withTimeout(new Promise((resolve, reject) => {
       conn.on("open", resolve);
@@ -565,7 +568,6 @@ async function joinRoom() {
                         "player 1 still has the room open");
       throw e;
     });
-    wrapPeerConn(conn, "room guest");
   } catch (e) {
     setStatus("Could not join: " + (e.message || e.type), "err");
     resetButtons();
